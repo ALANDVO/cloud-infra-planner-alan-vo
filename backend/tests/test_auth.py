@@ -94,6 +94,13 @@ def test_fresh_token_propagates_into_authorized_request(client, operator):
     assert resp.status_code == 201
     assert "template" in resp.json()
 
+
+def test_unauthenticated_me_rejected(client):
+    """Unauthenticated requests to /auth/me must be rejected."""
+    resp = client.get("/api/auth/me")
+    assert resp.status_code == 401
+
+
 def test_demo_mode_refused_in_production(monkeypatch):
     """Demo mode must not be usable in production (contract requirement)."""
     from app.core.config import Settings, validate_production_settings
