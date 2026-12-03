@@ -65,6 +65,12 @@ def test_validate_terraform_provider_mismatch_warning():
     assert any(i.rule == "provider_mismatch" for i in res.issues)
 
 
+def test_validate_terraform_egress_only_security_group_is_valid():
+    tpl = TF_VALID + '\nresource "aws_security_group" "egress_only" {\n  egress {\n    from_port = 0\n    to_port = 0\n    cidr_blocks = ["0.0.0.0/0"]\n  }\n}\n'
+    res = _check(tpl, "terraform", "aws")
+    assert not any(i.rule == "open_ingress" for i in res.issues)
+
+
 def test_validate_terraform_s3_without_versioning_warning():
     bad = TF_VALID + '\nresource "aws_s3_bucket" "assets" { bucket = "assets" }\n'
     res = _check(bad, "terraform", "aws")

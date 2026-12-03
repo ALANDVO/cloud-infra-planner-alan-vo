@@ -79,9 +79,28 @@ class Validator:
         stripped = template.lstrip()
         if stripped.startswith("{"):
             return "arm"
-        if "AWSTemplateFormatVersion" in template or "Resources:" in template:
+        # Check for CloudFormation: AWSTemplateFormatVersion at start of line
+        # or Resources: as a YAML key (not in a comment)
+        lines = template.split(chr(10))
+        has_cfn_version = any(
+            line.lstrip().startswith("AWSTemplateFormatVersion:")
+            for line in lines
+        )
+        has_resources_key = any(
+            line.strip().startswith("Resources:")
+            for line in lines
+            if not line.strip().startswith("#")
+        )
+        if has_cfn_version or has_resources_key:
             return "cloudformation"
-        if "resource \"" in template or "terraform" in template:
+        # Check for Terraform: requires terraform { block or provider block
+        # in addition to "resource " marker
+        has_terraform_block = (
+            "terraform {" in template
+            or re.search(r'provider\s+"[^"]+"', template)
+            or re.search(r'provider\s+[a-z_]+', template)
+        )
+        if has_terraform_block and ("resource " in template or "terraform" in template):
             return "terraform"
         return "terraform"
 
@@ -133,13 +152,18 @@ class Validator:
                         "warning",
                         f"Resource {rname!r} ({rtype}) does not match target prefix {target_prefix!r}",
                         line=ln, rule="provider_mismatch"))
-                # Best-practice: open ingress.
-                if "aws_security_group" in rtype and "0.0.0.0/0" in code:
+                # Best-practice: open ingress (only check ingress blocks, not egress).
+                # Extract content within ingress blocks to avoid false positives on egress rules.
+                ingress_block_match = re.search(
+                    r"ingress\s*\{[^}]*\}", code, re.DOTALL
+                )
+                has_ingress_0_0_0_0 = ingress_block_match is not None and "0.0.0.0/0" in ingress_block_match.group(0)
+                if "aws_security_group" in rtype and has_ingress_0_0_0_0:
                     issues.append(ValidationIssue(
                         "error", "Security group allows 0.0.0.0/0 ingress",
                         line=ln, rule="open_ingress"))
                 # Best-practice: S3 without versioning.
-                if rtype == "aws_s3_bucket" and "versioning" not in code.lower():
+                if rtype == "aws_s3_bucket" and "versioning {" not in code.lower():
                     issues.append(ValidationIssue(
                         "warning", "S3 bucket has no versioning block",
                         line=ln, rule="s3_no_versioning"))
