@@ -211,15 +211,14 @@ async def demo_setup(
     )
 # Keycloak OIDC endpoints
 @router.get("/oidc/login", tags=["auth"])
-async def oidc_login(request: Request):
+async def oidc_login(request: Request, response: Response):
     """Initiate OIDC login flow with Keycloak."""
     keycloak = get_keycloak_client()
     
     # Generate state for CSRF protection
     state = secrets.token_urlsafe(32)
     
-    # Store state in session (using cookie for stateless approach)
-    response = Response(content="", media_type="application/json")
+    # Store state in HttpOnly cookie for CSRF protection
     response.set_cookie(
         key="oidc_state",
         value=state,
@@ -229,9 +228,7 @@ async def oidc_login(request: Request):
         max_age=600,  # 10 minutes
     )
     
-    # Build redirect URI
-    redirect_uri = f"{settings.keycloak_url.rstrip('/')}/realms/{settings.keycloak_realm}/protocol/openid-connect/auth"
-    # Actually use the client's method
+    # Build authorization URL
     auth_url = keycloak.get_authorization_url(
         redirect_uri=f"{str(request.base_url).rstrip('/')}/api/auth/oidc/callback",
         state=state,

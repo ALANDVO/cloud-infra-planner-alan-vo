@@ -149,3 +149,15 @@ def test_login_return_token_and_cookie(client, operator):
     me = client.get("/api/auth/me", headers={"Authorization": f"Bearer {token}"})
     assert me.status_code == 200
     assert me.json()["email"] == operator.email
+
+
+def test_oidc_login_sets_state_cookie(client):
+    """OIDC login endpoint sets the oidc_state HttpOnly cookie for CSRF protection."""
+    resp = client.get("/api/auth/oidc/login")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert "authorization_url" in data
+    # The oidc_state cookie should be set (HttpOnly, but we check key presence)
+    assert "oidc_state" in resp.cookies
+    # Verify the cookie has a value
+    assert resp.cookies["oidc_state"] != ""
