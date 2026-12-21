@@ -1,7 +1,7 @@
 # backend/tests/test_auth.py
 """Tests for authentication and role-based authorization over the HTTP boundary."""
 import pytest
-from app.core.security import create_access_token
+from app.core.security import create_access_token, get_token_subject
 
 
 def _bearer(token: str) -> dict:
@@ -161,3 +161,16 @@ def test_oidc_login_sets_state_cookie(client):
     assert "oidc_state" in resp.cookies
     # Verify the cookie has a value
     assert resp.cookies["oidc_state"] != ""
+
+def test_get_token_subject_valid(client, operator):
+    """Test get_token_subject extracts subject from valid JWT token."""
+    from app.core.security import create_access_token, get_token_subject
+    token = create_access_token(subject=str(operator.id), roles=[operator.role.value])
+    subject = get_token_subject(token)
+    assert subject == str(operator.id)
+
+
+def test_get_token_subject_invalid(client):
+    """Test get_token_subject returns None for invalid token."""
+    subject = get_token_subject("invalid.token.here")
+    assert subject is None

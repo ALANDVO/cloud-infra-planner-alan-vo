@@ -40,6 +40,15 @@ def decode_token(token: str) -> dict:
         raise ValueError(f"Invalid token: {e}")
 
 
+def get_token_subject(token: str) -> Optional[str]:
+    """Decode a JWT token and return the subject, or None if invalid."""
+    try:
+        payload = decode_token(token)
+        return payload.get("sub")
+    except ValueError:
+        return None
+
+
 def generate_csrf_token() -> str:
     return secrets.token_urlsafe(32)
 
