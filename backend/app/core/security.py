@@ -60,3 +60,13 @@ def verify_csrf_token(token: str, expected: str) -> bool:
 def hash_token(token: str) -> str:
     """Hash a token for storage (e.g., refresh tokens)."""
     return hashlib.sha256(token.encode()).hexdigest()
+
+def validate_csrf_from_cookie(csrf_token: Optional[str] = None, expected: Optional[str] = None) -> bool:
+    """Validate CSRF token from cookie against expected value.
+    
+    This is used as a FastAPI dependency to validate CSRF tokens
+    on POST requests that modify data.
+    """
+    if not csrf_token or not expected:
+        return False
+    return verify_csrf_token(csrf_token, expected)
